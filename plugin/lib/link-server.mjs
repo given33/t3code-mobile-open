@@ -172,8 +172,15 @@ export class LinkServer {
         .then(() => {
           const url = requestUrl(req.url);
           checkOrigin(req);
-          const d = this.devices.auth(req.headers),
-            cfg = this.cfg;
+          const cfg = this.cfg;
+          const ticketOnly = !req.headers.authorization && !req.headers.cookie;
+          let d;
+          if (ticketOnly) {
+            const value = url.searchParams.get("wsTicket");
+            const issued = [...this.tickets].find(([, ticket]) => ticket.value === value && ticket.until > Date.now());
+            d = issued && this.devices.all().find((device) => device.id === issued[0]);
+            if (!d) throw new HttpError(401, "Mobile socket authentication required");
+          } else d = this.devices.auth(req.headers);
           if (url.searchParams.has("wsTicket")) {
             const ticket = this.tickets.get(d.id);
             this.tickets.delete(d.id);
@@ -184,9 +191,11 @@ export class LinkServer {
             )
               throw new HttpError(401, "Invalid mobile socket ticket");
           }
-          return this.proxy.upgrade(req, socket, head, url, cfg, d.id, () =>
-            this.validate(req, d, cfg),
-          );
+          return this.proxy.upgrade(req, socket, head, url, cfg, d.id, () => {
+            if (!ticketOnly) return this.validate(req, d, cfg);
+            if (!this.server || this.cfg !== cfg || !this.devices.all().some((device) => device.id === d.id && device.tokenHash === d.tokenHash))
+              throw new HttpError(401, "Device session changed");
+          });
         })
         .catch((e) => {
           if (!socket.destroyed)

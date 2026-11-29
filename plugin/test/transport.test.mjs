@@ -211,6 +211,19 @@ test("desktop panel, pinned listener, HTTP and WSS data plane, permission transi
   }
   const replay = openWs(p, pin, { cookie }, query);
   await assert.rejects(once(replay, "open", deadline()), /401/);
+  // Native URLSession sockets do not share browser cookies. A one-use ticket is
+  // their only upgrade credential; revocation must still close the live socket.
+  const nativeTicket = await req("/api/auth/websocket-ticket/rpc", {
+    method: "POST", headers: { authorization },
+  });
+  const nativeQuery = "orchestrationProtocol=2&wsTicket=" + nativeTicket.json().ticket;
+  const nativeWs = openWs(p, pin, {}, nativeQuery);
+  await once(nativeWs, "open", deadline());
+  const nativeReplay = openWs(p, pin, {}, nativeQuery);
+  await assert.rejects(once(nativeReplay, "open", deadline()), /401/);
+  const noTicket = openWs(p, pin, {});
+  await assert.rejects(once(noTicket, "open", deadline()), /401/);
+  const nativeClosed = once(nativeWs, "close", deadline());
   const ping = { _tag: "Ping" };
   assert.deepEqual(await rpc(ws, ping), ping);
   const command = {
@@ -225,6 +238,7 @@ test("desktop panel, pinned listener, HTTP and WSS data plane, permission transi
   let closed = once(ws, "close", deadline());
   await panelCall("/api/config", { actions: true, terminal: false });
   await closed;
+  await nativeClosed;
   assert.equal(
     (await req("/api/projects/mutate", { method: "POST", headers: { cookie } }))
       .status,
