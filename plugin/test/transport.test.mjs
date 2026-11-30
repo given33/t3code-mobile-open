@@ -15,8 +15,23 @@ test("desktop panel, pinned listener, HTTP and WSS data plane, permission transi
   let observed, upgrade;
   const scopes = [],
     requests = [];
+  const descriptor = {
+    environmentId: "test-env",
+    label: "Fixture host",
+    platform: "linux",
+    serverVersion: "0.1.13-test",
+    orchestrationProtocolVersion: 2,
+    databaseMigration: 1,
+    capabilities: {},
+  };
   const upstream = http.createServer((req, res) => {
     observed = req.headers;
+    if (req.url === "/.well-known/t3/environment") {
+      res.setHeader("content-type", "application/json");
+      res.setHeader("set-cookie", "private=must-not-be-forwarded");
+      res.end(JSON.stringify({ ...descriptor, privateHostField: "not-public" }));
+      return;
+    }
     if (req.url === "/api/auth/session") {
       res.setHeader("content-type", "application/json");
       res.end('{"authenticated":true}');
@@ -85,6 +100,19 @@ test("desktop panel, pinned listener, HTTP and WSS data plane, permission transi
   const uri = new URL(state.pairing.uri),
     pin = uri.searchParams.get("pin");
   const req = (path, opts) => mobile(p, pin, path, opts);
+  // T4 deliberately probes this public descriptor without a bearer or browser cookie
+  // before it will request its native WebSocket ticket. Do not mint a host session here.
+  const discovered = await req("/.well-known/t3/environment");
+  assert.equal(discovered.status, 200);
+  assert.deepEqual(discovered.json(), descriptor);
+  assert.equal(discovered.headers["set-cookie"], undefined);
+  assert.equal(observed.cookie, undefined);
+  assert.equal(observed.authorization, undefined);
+  assert.equal(scopes.length, 0);
+  assert.equal((await req("/api/auth/session")).status, 401);
+  assert.equal((await req("/api/plugins")).status, 401);
+  assert.equal((await req("/.well-known/t3/environment", { method: "POST" })).status, 401);
+  assert.equal((await req("/.well-known/t3/environment/extra")).status, 401);
   assert.equal((await req("/")).status, 401);
   assert.equal((await req("/mobile/v1/shell.js")).status, 401);
   const hello = await req("/mobile/v1/hello");

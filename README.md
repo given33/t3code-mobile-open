@@ -11,10 +11,10 @@ npm --prefix plugin ci --ignore-scripts
 node scripts/check-privacy.mjs
 npm --prefix plugin test
 npm --prefix plugin run pack:plugin
-t3 plugin add build/t3-mobile-link-0.4.1.tgz
+t3 plugin add build/t3-mobile-link-0.4.3.tgz
 ```
 
-若宿主 CLI 报 `Missing required flag: --no-enable`，请运行 `t3 plugin add --no-enable=false --link=false build/t3-mobile-link-0.4.1.tgz`：显式选择复制并启用，效果相同。
+若宿主 CLI 报 `Missing required flag: --no-enable`，请运行 `t3 plugin add --no-enable=false --link=false build/t3-mobile-link-0.4.3.tgz`：显式选择复制并启用，效果相同。
 
 归档包含运行依赖及许可；安装端不运行包管理器、安装脚本或 OpenSSL 命令。到 **Settings → Plugins → Mobile Link** 开启监听，核对地址、扫码并通过独立可信渠道对照安全码。配对码有效五分钟、消费后不可复用，面板可换码或撤销设备。默认不监听；启用后默认所有 IPv4 接口、端口 3081、只读、无终端。限制监听网卡或使用受信网络与防火墙。`extraHosts` 和 `tunnels` 是额外公布的 TLS 地址，不创建隧道。TLS 必须端到端抵达同一已固定公钥的监听器。
 
@@ -72,3 +72,7 @@ CI 在 Windows/Linux 检查隐私、单元测试和打包。真实宿主验证�
 接力先关闭源端插件写入，再使用原生中断及投影核对停止结果。只有已确认的停止或空闲观察、唯一领取和无冲突的源码版本都具备，目标才使用持久化命令 ID 派发原生 turn。源端失联时目标可以先领取并展示收件箱，**不会把心跳超时冒充 provider 已停止**；源端恢复并确认后才可升级到线程路由。此约束不禁止用户通过桌面主动发起新的独立操作。已发出的外部副作用不能靠中断撤销；`TOOL_OUTCOME_UNKNOWN` 要求先核验，再决定是否继续。
 
 个人构建可运行 `bash scripts/build-ipa.sh --icon /path/to/icon.png`，或设置 `T3MOBILE_ICON_PATH`。使用有权使用的 1024×1024 PNG。脚本在临时构建副本替换图标。
+
+## 0.4.3：T4 原生环境发现兼容
+
+T4 原生客户端在提交设备凭据之前，会匿名读取 `GET /.well-known/t3/environment`。Mobile Link 现在仅对这条精确的公开元数据路径转发无凭据请求；它不签发宿主会话、不转发 Set-Cookie、不返回非公开字段。其他数据、设备、WebSocket 票据与管理接口仍保留原鉴权和权限边界。旧版错误地要求这次探测也携带设备 token，会使已配对的 T4 显示“没有响应”。已有配对无需重建，更新插件后重试连接即可。

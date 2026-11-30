@@ -17,3 +17,8 @@ jobs:
       - run: npm --prefix plugin ci --ignore-scripts
       - run: npm --prefix plugin test
       - run: npm --prefix plugin run pack:plugin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mobile-link-plugin-${{ matrix.os }}
+          path: build/t3-mobile-link-*.tgz
+          if-no-files-found: error

@@ -252,6 +252,25 @@ export class Proxy {
       throw new HttpError(503, "Expected a loopback host");
     return u;
   }
+  async descriptor() {
+    // Native clients check identity before presenting a saved device credential.
+    // This one public route never obtains or forwards an administrative session.
+    const response = await fetch(new URL("/.well-known/t3/environment", this.origin()), {
+      headers: { accept: "application/json" },
+      redirect: "error",
+      signal: AbortSignal.timeout(3000),
+    });
+    if (!response.ok) throw new HttpError(502, "Host descriptor unavailable");
+    const value = await response.json();
+    if (value?.environmentId !== this.ctx.getServerInfo().environmentId)
+      throw new HttpError(502, "Host descriptor identity mismatch");
+    return Object.fromEntries(
+      ["environmentId", "label", "platform", "serverVersion", "orchestrationProtocolVersion",
+        "databaseMigration", "capabilities"]
+        .filter((key) => value[key] !== undefined)
+        .map((key) => [key, value[key]]),
+    );
+  }
   async healthy(actions) {
     try {
       const { cookie } = await this.session(actions);

@@ -300,6 +300,10 @@ export class LinkServer {
         fingerprint: this.ident.fingerprint,
       });
     }
+    if (m === "GET" && path === "/.well-known/t3/environment") {
+      this.helloLimit.take(address);
+      return send(res, 200, await this.proxy.descriptor());
+    }
     if (m === "POST" && path === "/mobile/v1/pair") {
       this.pairLimit.take("*");
       const b = await body(req);
